@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head><meta charset="utf-8"><title>FormCoach 影片端對端測試</title></head>
+<body>
+  <!-- 在 iframe 中載入真正的 App，透過「上傳影片」流程分析測試影片 -->
+  <script type="module">
+    // 測試時關閉語音提示（避免電腦發出聲音），再載入 App
+    const qs = new URLSearchParams(location.search);
+    localStorage.setItem('formcoach.settings', JSON.stringify({ voice: false, looseness: Number(qs.get('loose') || 0) }));
+    const frame = Object.assign(document.createElement('iframe'), { id: 'app', src: '../index.html' });
+    
+    frame.style.cssText = 'width:1100px;height:760px;border:0';
+    document.body.prepend(frame);
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const src = qs.get('src');
+    const report = (obj) => fetch('/__result', { method: 'POST', body: JSON.stringify(obj) });
+    window.addEventListener('error', (e) => report({ error: String(e.message) }));
+    try {
+      await new Promise((r) => frame.addEventListener('load', r, { once: true }));
+      let api;
+      for (let i = 0; i < 100 && !(api = frame.contentWindow.__formcoach); i++) await sleep(100);
+      frame.contentWindow.addEventListener('error', (e) => report({ error: String(e.message) }));
+      const blob = await (await fetch(src)).blob();
+      const file = new File([blob], 'test.webm', { type: 'video/webm' });
+      const t0 = performance.now();
+      const firstAnalyzer = api.analyzer;
+      api.startFile(file);
+      // 攔截分析器事件（記錄鎖定與每下）
+      const events = [];
+      while (api.analyzer === firstAnalyzer && performance.now() - t0 < 120000) await sleep(20);
+      const an = api.analyzer;
+      const orig = an.onEvent;
+      an.onEvent = (e) => {
+        if (e.type === 'lock') events.push({ type: 'lock', id: e.exercise.id, t: e.t });
+        if (e.type === 'unlock') events.push({ type: 'unlock', t: e.t });
+        if (e.type === 'fault') events.push({ type: 'fault', id: e.rule.id, kind: e.kind, t: e.t });
+        orig(e);
+      };
+      // 取樣特徵（確認座標慣例）
+      const samples = [];
+      const origProcess = an.process.bind(an);
+      an.process = (res, t) => {
+        const st = origProcess(res, t);
+        if (st.f && samples.length < 2000) {
+          const f = st.f;
+          samples.push({ t: Math.round(t), inc: f.torsoIncline, lean: f.torsoLean, yaw: f.yaw, view: f.view,
+            elbow: f.elbow.map(Math.round), armVert: f.armVert.map(Math.round), useArm: f.useArm, useLeg: f.useLeg,
+            facingUp: f.facingUp, cls: st.cls?.id ?? null });
+        }
+        return st;
+      };
+      const rates = [];
+      while (api.mode !== 'review' && performance.now() - t0 < 300000) {
+        await sleep(250);
+        const vv = frame.contentDocument.getElementById('video');
+        rates.push([Math.round(vv.currentTime * 10) / 10, Math.round(vv.playbackRate * 100) / 100, Math.round(api.engine.inferMs)]);
+      }
+      const sets = an.sets.map((s) => ({
+        ex: s.exercise.id, reps: s.reps, good: s.good, faults: s.faultCounts,
+        repList: s.repList.map((r) => ({ t0: Math.round(r.tStart), t1: Math.round(r.tEnd), min: Math.round(r.primaryMin), max: Math.round(r.primaryMax), faults: [...r.faults] })),
+      }));
+      const doc = frame.contentDocument;
+      await report({
+        rates, processed: api.reviewFrames.length, mode: api.mode, wallSec: (performance.now() - t0) / 1000, delegate: api.engine.delegate,
+        inferMs: api.engine.inferMs, duration: doc.getElementById('video').duration,
+        progressText: doc.getElementById('exCamera').textContent,
+        setsHTML: doc.getElementById('sets').innerText.slice(0, 1500), sets, events, samples,
+      });
+    } catch (e) {
+      report({ error: String(e && e.stack || e) });
+    }
+  </script>
+</body>
+</html>

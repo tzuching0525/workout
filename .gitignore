@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+# 本機測試用影片（不要上傳）
+*.y4m
+tests/media/
+.DS_Store
+Thumbs.db

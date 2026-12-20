@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FormCoach 健身動作教練</title>
+  <meta name="description" content="用手機鏡頭或影片即時辨識健身動作、計次並糾正姿勢。">
+  <meta name="theme-color" content="#0b1220">
+  <!-- iPhone 加入主畫面後以 App 形式全螢幕執行 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FormCoach">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon-192.png" alt="" width="28" height="28">
+        <span class="brand-name">FormCoach</span>
+        <span class="brand-sub">健身動作教練</span>
+      </div>
+      <div class="chips">
+        <span class="chip chip-ex" id="exChip">自動偵測</span>
+        <span class="chip" id="viewChip" hidden></span>
+        <span class="chip mono" id="fpsChip" hidden></span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="stage" id="stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+
+        <div class="alerts" id="alerts" aria-live="assertive"></div>
+        <div class="rep-badge" id="repBadge" hidden>
+          <div class="rep-num" id="repNum">0</div>
+          <div class="rep-sub">標準 <b id="goodNum">0</b></div>
+        </div>
+        <div class="flash" id="flash"></div>
+        <div class="progress" id="progress" hidden>
+          <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+          <span id="progressText"></span>
+        </div>
+        <div class="hint" id="hint" hidden></div>
+
+        <div class="start" id="startScreen">
+          <h1>用鏡頭辨識健身動作<br>即時糾正姿勢</h1>
+          <p class="start-sub">深蹲・硬舉・臥推・肩推・二頭彎舉・側平舉・伏地挺身・弓箭步</p>
+          <div class="start-actions">
+            <button class="btn primary big" id="btnLive" type="button">📷 開啟鏡頭即時分析</button>
+            <label class="btn big" for="fileInput" id="btnFile">🎞️ 上傳影片分析</label>
+            <input type="file" id="fileInput" accept="video/*" hidden>
+          </div>
+          <p class="status" id="status" role="status"></p>
+          <ul class="start-tips">
+            <li>手機直立固定（腳架或靠牆），距離 2–3 公尺，讓全身入鏡。</li>
+            <li>多數動作從<b>側面或斜側 45°</b>拍最準；側平舉從正面拍。</li>
+            <li>影像只在你的裝置上分析，不會上傳。</li>
+          </ul>
+        </div>
+      </section>
+
+      <aside class="panel" id="panel">
+        <div class="toolbar">
+          <button class="btn" id="btnStop" type="button" hidden>■ 停止</button>
+          <button class="btn" id="btnFlip" type="button" hidden>🔄 鏡頭</button>
+          <label class="btn" for="fileInput2" id="btnFile2" hidden>🎞️ 換影片</label>
+          <input type="file" id="fileInput2" accept="video/*" hidden>
+          <select id="exSelect" aria-label="選擇動作"></select>
+          <button class="btn" id="btnInfo" type="button">📘 動作標準</button>
+          <button class="btn icon" id="btnSettings" type="button" aria-label="設定">⚙︎</button>
+        </div>
+
+        <div class="card" id="exCard">
+          <div class="card-head">
+            <h2 id="exName">等待動作…</h2>
+            <span class="badge" id="exConf"></span>
+          </div>
+          <p class="muted" id="exCamera">開始後做 2–3 下，App 會自動辨識動作；也可以在上方手動指定。</p>
+          <div class="metrics" id="metrics"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>本組紀錄</h3><span class="muted" id="setMeta"></span></div>
+          <ol class="rep-log" id="repLog"><li class="empty">尚未完成任何一下</li></ol>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>訓練總覽</h3></div>
+          <div id="sets" class="sets"><p class="muted">完成一組後會顯示在這裡（停止或休息 7 秒即結束一組）。</p></div>
+        </div>
+
+        <footer class="foot">
+          <span id="versionText"></span>
+          <span class="muted">手機與網頁版使用同一份程式碼，版本號相同即為同步</span>
+        </footer>
+      </aside>
+    </main>
+  </div>
+
+  <dialog id="infoDlg" class="dlg">
+    <form method="dialog" class="dlg-head">
+      <h2>動作標準與判定規則</h2>
+      <button class="btn icon" aria-label="關閉">✕</button>
+    </form>
+    <div class="tabs" id="infoTabs"></div>
+    <div class="dlg-body" id="infoBody"></div>
+  </dialog>
+
+  <dialog id="settingsDlg" class="dlg small">
+    <form method="dialog" class="dlg-head">
+      <h2>設定</h2>
+      <button class="btn icon" aria-label="關閉">✕</button>
+    </form>
+    <div class="dlg-body settings">
+      <label>即時分析頻率
+        <select id="setFps">
+          <option value="8">8 次/秒（最省電）</option>
+          <option value="12">12 次/秒（建議）</option>
+          <option value="15">15 次/秒</option>
+          <option value="20">20 次/秒</option>
+        </select>
+      </label>
+      <label>影片分析取樣
+        <select id="setVideoFps">
+          <option value="10">10 格/秒（最快）</option>
+          <option value="15">15 格/秒（建議）</option>
+          <option value="24">24 格/秒（最細）</option>
+        </select>
+      </label>
+      <label>姿勢模型
+        <select id="setModel"></select>
+      </label>
+      <label>判定嚴格度
+        <select id="setLoose">
+          <option value="-1">嚴格</option>
+          <option value="0">標準</option>
+          <option value="1">寬鬆</option>
+        </select>
+      </label>
+      <label class="row"><input type="checkbox" id="setVoice"> 語音提示</label>
+      <label class="row"><input type="checkbox" id="setAngles"> 顯示關節角度</label>
+      <p class="muted small-print">
+        姿勢辨識使用 Google MediaPipe Pose Landmarker，於裝置上執行，影像不會離開你的裝置；
+        MediaPipe 會傳送匿名的效能與使用統計給 Google。
+      </p>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head><meta charset="utf-8"><title>FormCoach 即時鏡頭端對端測試</title></head>
+<body>
+  <!-- 以瀏覽器的假鏡頭（--use-file-for-fake-video-capture）測試「開啟鏡頭即時分析」流程 -->
+  <script type="module">
+    // 測試時關閉語音提示（避免電腦發出聲音），再載入 App
+    localStorage.setItem('formcoach.settings', JSON.stringify({ voice: false }));
+    const frame = Object.assign(document.createElement('iframe'), { id: 'app', src: '../index.html' });
+    frame.allow = 'camera';
+    frame.style.cssText = 'width:1100px;height:760px;border:0';
+    document.body.prepend(frame);
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const secs = Number(new URLSearchParams(location.search).get('secs') || 25);
+    const report = (obj) => fetch('/__result', { method: 'POST', body: JSON.stringify(obj) });
+    try {
+      await new Promise((r) => frame.addEventListener('load', r, { once: true }));
+      let api;
+      for (let i = 0; i < 100 && !(api = frame.contentWindow.__formcoach); i++) await sleep(100);
+      const doc = frame.contentDocument;
+      const first = api.analyzer;
+      const t0 = performance.now();
+      api.startLive();
+      while (api.analyzer === first && performance.now() - t0 < 120000) await sleep(20);
+      const an = api.analyzer;
+      const events = [];
+      const orig = an.onEvent;
+      an.onEvent = (e) => {
+        if (e.type === 'lock') events.push({ type: 'lock', id: e.exercise.id, t: Math.round(e.t - t0) });
+        if (e.type === 'rep') events.push({ type: 'rep', n: e.rep.n, good: e.rep.good, faults: [...e.rep.faults], replay: !!e.replay });
+        if (e.type === 'fault') events.push({ type: 'fault', id: e.rule.id, kind: e.kind });
+        orig(e);
+      };
+      const startedAt = performance.now();
+      await sleep(secs * 1000);
+      await report({
+        mode: api.mode, status: doc.getElementById('status').textContent,
+        fpsChip: doc.getElementById('fpsChip').textContent, exChip: doc.getElementById('exChip').textContent,
+        repNum: doc.getElementById('repNum').textContent, goodNum: doc.getElementById('goodNum').textContent,
+        hint: doc.getElementById('hint').textContent, viewChip: doc.getElementById('viewChip').textContent,
+        repLog: doc.getElementById('repLog').innerText.slice(0, 800), events,
+        startDelaySec: (startedAt - t0) / 1000, delegate: api.engine.delegate, inferMs: api.engine.inferMs,
+      });
+    } catch (e) {
+      report({ error: String(e && e.stack || e) });
+    }
+  </script>
+</body>
+</html>
