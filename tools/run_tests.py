@@ -12,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 import threading
+
+sys.stdout.reconfigure(encoding="utf-8")
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 

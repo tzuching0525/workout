@@ -38,14 +38,19 @@ const swingRule = (msg = '身體晃動借力') => ({
 
 const hipsRiseFirst = {
   id: 'hips_first', kind: 'frame', severity: 'warn', views: SIDE, needs: 'leg', persist: 2,
-  limit: 3, step: -1.5,
-  desc: '上升時 0.5 秒內膝蓋伸直 >12°，但軀幹抬起 < {L}°',
+  limit: -5, step: -2,
+  // 離地時背角維持不變是正確的（Starting Strength）；錯誤是膝蓋伸直的同時胸口往下掉
+  desc: '槓上升時 0.5 秒內膝蓋伸直 >12°，同時軀幹反而更前傾 > {L}°',
+  fmtAbs: true,
   test: (f, ctx, L) => {
     const p = ctx.ago(500);
     if (!p || !(f.kneeAvg < 150) || !(p.torsoIncline > 25)) return false;
     const dKnee = f.kneeAvg - p.kneeAvg;
     const dHip = f.hipAvg - p.hipAvg;
-    const dTorso = p.torsoIncline - f.torsoIncline;
+    const dTorso = p.torsoIncline - f.torsoIncline; // + 胸口抬起、- 胸口下掉
+    // 只在槓（手腕）確實往上移動時判定：排除槓還在地上時的預備動作（先抬臀再蹲下就位）
+    const barRise = p.barY2d - f.barY2d;
+    if (Number.isFinite(barRise) && barRise < 0.03) return false;
     return dKnee > 12 && dHip > 0 && dTorso < L;
   },
   msg: '臀部先抬起來了', tip: '胸口與臀部同時上升，不要變成「早安式」', joints: [...HIP, ...KN],
@@ -84,7 +89,7 @@ export const EXERCISES = [
       },
       {
         id: 'heel', kind: 'frame', severity: 'warn', views: SIDE, needs: 'leg', persist: 4,
-        limit: 0.035, step: 0.012, fmt: 'cm', desc: '腳跟比站立時抬高 > {L} 公分',
+        limit: 0.06, step: 0.015, fmt: 'cm', desc: '腳跟比站立時抬高 > {L} 公分',
         when: (f) => f.kneeAvg < 150,
         test: (f, ctx, L) => [0, 1].some((s) => f.useLeg[s] && f.visFoot[s] >= 0.5 &&
           Number.isFinite(ctx.baseline.heelLift[s]) && f.heelLift[s] - ctx.baseline.heelLift[s] > L),
@@ -129,9 +134,9 @@ export const EXERCISES = [
     rules: [
       {
         id: 'bar_far', kind: 'frame', severity: 'error', views: SIDE, needs: 'arm', persist: 3,
-        limit: 0.18, step: 0.05, desc: '手腕（槓鈴）水平偏離腳掌中心 > 腿長的 {L}',
+        limit: 0.22, step: 0.05, desc: '畫面上手腕（槓鈴）水平偏離腳掌中心 > 腿長的 {L}',
         when: (f) => f.torsoIncline > 25,
-        test: (f, ctx, L) => Math.abs(f.wristFwdAvg) > L,
+        test: (f, ctx, L) => Math.abs(f.barFwd2d) > L,
         msg: '槓鈴離身體太遠', tip: '槓鈴貼著腿上下，保持在腳掌中心正上方', joints: [...WR, ...AN],
       },
       {
@@ -151,7 +156,7 @@ export const EXERCISES = [
       hipsRiseFirst,
       {
         id: 'lockout', kind: 'rep', severity: 'warn', views: SIDE, needs: 'leg',
-        limit: 162, step: -6, desc: '頂端髖角 < {L}°',
+        limit: 155, step: -6, desc: '頂端髖角 < {L}°',
         test: (r, ctx, L) => r.primaryMax < L,
         msg: '頂端沒有站直', tip: '髖部完全伸展、夾緊臀部完成動作', joints: HIP,
       },
@@ -186,15 +191,16 @@ export const EXERCISES = [
       },
       {
         id: 'tilt', kind: 'frame', severity: 'warn', views: FRONT, needs: 'arms2', persist: 3,
-        limit: 0.12, step: 0.04, desc: '兩手腕高度差 > 軀幹長的 {L}',
-        test: (f, ctx, L) => f.wristDiff > L,
+        limit: 0.12, step: 0.04, desc: '畫面上兩手腕高度差 > 軀幹長（或肩寬）的 {L}',
+        when: (f) => f.wristIn[0] && f.wristIn[1],
+        test: (f, ctx, L) => f.wristDiff2d > L,
         msg: '槓鈴左右不平衡', tip: '兩手同步推起，槓鈴保持水平', joints: WR,
       },
       {
         id: 'forearm', kind: 'frame', severity: 'warn', views: ALL, needs: 'arm', persist: 3,
-        limit: 25, step: 8, desc: '下半段前臂偏離垂直 > {L}°',
+        limit: 25, step: 8, desc: '下半段前臂在畫面上偏離垂直 > {L}°',
         when: (f) => f.elbowAvg < 115,
-        test: (f, ctx, L) => f.forearmVertAvg > L,
+        test: (f, ctx, L) => f.forearmTilt2dAvg > L,
         msg: '前臂沒有垂直', tip: '手腕在手肘正上方，前臂垂直地面', joints: [...EL, ...WR],
       },
       {
@@ -204,14 +210,15 @@ export const EXERCISES = [
         msg: '手肘外開太多', tip: '手肘與身體約呈 45–75°，保護肩關節', joints: [...SH, ...EL],
       },
       {
-        id: 'depth', kind: 'rep', severity: 'warn', views: SIDE, needs: 'arm',
-        limit: 105, step: 10, desc: '最低點肘角 > {L}°',
+        // 斜側面量到的肘角偏大（標準示範實測可到 117°），只在正側面判定
+        id: 'depth', kind: 'rep', severity: 'warn', views: ['side'], needs: 'arm',
+        limit: 112, step: 10, desc: '最低點肘角 > {L}°',
         test: (r, ctx, L) => r.primaryMin > L,
         msg: '下放不夠深', tip: '槓鈴輕觸胸口再推起', joints: EL,
       },
       {
         id: 'lockout', kind: 'rep', severity: 'warn', views: ALL, needs: 'arm',
-        limit: 155, step: -6, desc: '頂端肘角 < {L}°',
+        limit: 138, step: -6, desc: '頂端肘角 < {L}°',
         test: (r, ctx, L) => r.primaryMax < L,
         msg: '推起時手臂沒有伸直', tip: '推到手臂伸直再下放', joints: EL,
       },
@@ -248,26 +255,27 @@ export const EXERCISES = [
       },
       {
         id: 'uneven', kind: 'frame', severity: 'warn', views: FRONT, needs: 'arms2', persist: 3,
-        limit: 0.15, step: 0.05, desc: '兩手腕高度差 > 軀幹長的 {L}',
-        test: (f, ctx, L) => f.wristDiff > L,
+        limit: 0.15, step: 0.05, desc: '畫面上兩手腕高度差 > 軀幹長（或肩寬）的 {L}',
+        when: (f) => f.wristIn[0] && f.wristIn[1],
+        test: (f, ctx, L) => f.wristDiff2d > L,
         msg: '左右手高度不一致', tip: '兩手同步推起', joints: WR,
       },
       {
         id: 'forearm', kind: 'frame', severity: 'warn', views: ALL, needs: 'arm', persist: 3,
-        limit: 25, step: 8, desc: '推起過程前臂偏離垂直 > {L}°',
+        limit: 25, step: 8, desc: '推起過程前臂在畫面上偏離垂直 > {L}°',
         when: (f) => f.elbowAvg < 130,
-        test: (f, ctx, L) => f.forearmVertAvg > L,
+        test: (f, ctx, L) => f.forearmTilt2dAvg > L,
         msg: '手腕沒有在手肘正上方', tip: '前臂保持垂直，力量才能直線往上傳', joints: [...EL, ...WR],
       },
       {
         id: 'lockout', kind: 'rep', severity: 'warn', views: ALL, needs: 'arm',
-        limit: 155, step: -6, desc: '頂端肘角 < {L}°',
+        limit: 145, step: -6, desc: '頂端肘角 < {L}°',
         test: (r, ctx, L) => r.primaryMax < L,
         msg: '沒有推到頂', tip: '手臂完全伸直，重量在頭部正上方', joints: [...EL, ...WR],
       },
       {
         id: 'rom', kind: 'rep', severity: 'warn', views: ALL, needs: 'arm',
-        limit: 100, step: 10, desc: '最低點肘角 > {L}°',
+        limit: 105, step: 10, desc: '最低點肘角 > {L}°',
         test: (r, ctx, L) => r.primaryMin > L,
         msg: '下放不足', tip: '下放到約下巴／鎖骨高度', joints: EL,
       },
@@ -308,13 +316,13 @@ export const EXERCISES = [
       },
       {
         id: 'top', kind: 'rep', severity: 'warn', views: SIDE, needs: 'arm',
-        limit: 75, step: 10, desc: '最高點肘角 > {L}°',
+        limit: 82, step: 10, desc: '最高點肘角 > {L}°',
         test: (r, ctx, L) => r.primaryMin > L,
         msg: '沒有彎到頂', tip: '把啞鈴彎舉到接近肩膀', joints: EL,
       },
       {
         id: 'bottom', kind: 'rep', severity: 'warn', views: ALL, needs: 'arm',
-        limit: 145, step: -8, desc: '最低點肘角 < {L}°',
+        limit: 138, step: -8, desc: '最低點肘角 < {L}°',
         test: (r, ctx, L) => r.primaryMax < L,
         msg: '下放沒有伸直', tip: '下放到手臂接近伸直（不需鎖死）', joints: EL,
       },
@@ -355,7 +363,8 @@ export const EXERCISES = [
       },
       {
         id: 'shrug', kind: 'frame', severity: 'error', views: FRONT, needs: 'arm', persist: 3,
-        limit: 0.8, step: -0.06, desc: '耳—肩距離縮短至靜止時的 {L} 以下',
+        // 手臂抬到水平時肩膀關鍵點會自然上移（肩胛上旋），標準動作實測約為靜止時的 0.77–0.85
+        limit: 0.72, step: -0.06, desc: '耳—肩距離縮短至靜止時的 {L} 以下',
         when: (f, ctx) => f.armVertAvg > 60 && Number.isFinite(ctx.baseline.earSh),
         test: (f, ctx, L) => f.earSh / ctx.baseline.earSh < L,
         msg: '聳肩了！', tip: '肩胛下沉，肩膀遠離耳朵', joints: [7, 8, ...SH],
@@ -497,7 +506,8 @@ export const EX_BY_ID = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
 export const ruleLimit = (rule, looseness) => rule.limit + looseness * (rule.step || 0);
 
 export function describeRule(rule, looseness = 0) {
-  const L = ruleLimit(rule, looseness);
+  let L = ruleLimit(rule, looseness);
+  if (rule.fmtAbs) L = Math.abs(L); // 門檻為負值的規則，說明文字顯示絕對值
   let txt;
   if (rule.fmt === 'cm') txt = (L * 100).toFixed(1);
   else if (Math.abs(L) < 2) txt = `${Math.round(L * 100)}%`;

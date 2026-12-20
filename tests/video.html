@@ -21,19 +21,23 @@
       for (let i = 0; i < 100 && !(api = frame.contentWindow.__formcoach); i++) await sleep(100);
       frame.contentWindow.addEventListener('error', (e) => report({ error: String(e.message) }));
       const blob = await (await fetch(src)).blob();
-      const file = new File([blob], 'test.webm', { type: 'video/webm' });
+      const file = new File([blob], 'test', { type: blob.type || 'video/webm' });
       const t0 = performance.now();
       const firstAnalyzer = api.analyzer;
       api.startFile(file);
       // 攔截分析器事件（記錄鎖定與每下）
       const events = [];
-      while (api.analyzer === firstAnalyzer && performance.now() - t0 < 120000) await sleep(20);
+      // 等待模型載入、分析器建立（多個測試同時跑時下載可能較慢）
+      while ((!api.analyzer || api.analyzer === firstAnalyzer) && performance.now() - t0 < 400000) await sleep(20);
       const an = api.analyzer;
+      if (!an) throw new Error('analyzer not created (model load timeout?)');
+      const tAnalyze = performance.now();
       const orig = an.onEvent;
       an.onEvent = (e) => {
         if (e.type === 'lock') events.push({ type: 'lock', id: e.exercise.id, t: e.t });
         if (e.type === 'unlock') events.push({ type: 'unlock', t: e.t });
         if (e.type === 'fault') events.push({ type: 'fault', id: e.rule.id, kind: e.kind, t: e.t });
+        if (e.type === 'rep') events.push({ type: 'rep', ex: e.exercise.id, n: e.rep.n, faults: [...e.rep.faults], t: e.t, replay: !!e.replay });
         orig(e);
       };
       // 取樣特徵（確認座標慣例）
@@ -43,9 +47,15 @@
         const st = origProcess(res, t);
         if (st.f && samples.length < 2000) {
           const f = st.f;
-          samples.push({ t: Math.round(t), inc: f.torsoIncline, lean: f.torsoLean, yaw: f.yaw, view: f.view,
-            elbow: f.elbow.map(Math.round), armVert: f.armVert.map(Math.round), useArm: f.useArm, useLeg: f.useLeg,
-            facingUp: f.facingUp, cls: st.cls?.id ?? null });
+          // 記錄所有數值特徵（四捨五入）、目前觸發中的規則與辨識結果
+          const r = (x) => (typeof x === 'number' ? (Number.isFinite(x) ? Math.round(x * 100) / 100 : null) : x);
+          const o = { t: Math.round(t), view: st.view, cls: st.cls?.id ?? null, ex: st.exercise?.id ?? null,
+            active: (st.active || []).map((ru) => ru.id), phase: st.coach?.phase ?? null };
+          for (const [k, x] of Object.entries(f)) {
+            if (typeof x === 'number' || typeof x === 'boolean') o[k] = r(x);
+            else if (Array.isArray(x) && x.length <= 3 && x.every((y) => typeof y === 'number' || typeof y === 'boolean')) o[k] = x.map(r);
+          }
+          samples.push(o);
         }
         return st;
       };
@@ -61,7 +71,7 @@
       }));
       const doc = frame.contentDocument;
       await report({
-        rates, processed: api.reviewFrames.length, mode: api.mode, wallSec: (performance.now() - t0) / 1000, delegate: api.engine.delegate,
+        rates, processed: api.reviewFrames.length, mode: api.mode, wallSec: (performance.now() - t0) / 1000, analyzeSec: (performance.now() - tAnalyze) / 1000, delegate: api.engine.delegate,
         inferMs: api.engine.inferMs, duration: doc.getElementById('video').duration,
         progressText: doc.getElementById('exCamera').textContent,
         setsHTML: doc.getElementById('sets').innerText.slice(0, 1500), sets, events, samples,

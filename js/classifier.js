@@ -1,6 +1,6 @@
 // 動作辨識：以最近約 3 秒的特徵時間序列，用可解釋的生物力學規則判斷正在做哪個動作。
 // 回傳 { id, conf, reason }；id 可為動作 id、'idle'（靜止/準備中）或 null（無法判斷）。
-import { percentile } from './geometry.js';
+import { percentile, clamp } from './geometry.js';
 
 export const CLASSIFY_WINDOW_MS = 3000;
 
@@ -56,14 +56,22 @@ export function classify(win) {
     if (split > 0.4 || (hipAsym > 40 && kneeLowMin < 130)) {
       return { id: 'lunge', conf: 0.8, reason: '前後分腿、單側髖膝屈曲' };
     }
-    const kneeMin = p('kneeAvg', 5);
+    // 深蹲 vs 硬舉：看「最低點」（髖角最小的 25% 畫格）的姿勢。
+    // 硬舉以髖鉸鍊為主：軀幹前傾大（約 55–80°）、髖角明顯小於膝角；
+    // 深蹲軀幹較直立（約 20–50°）、髖膝同時屈曲。另參考整段的膝/髖活動幅度比與手的位置。
+    // （以 YouTube 上 14 支深蹲／硬舉示範影片校正；從地板拉起的硬舉膝角也可能 < 100°）
+    const hipThr = p('hipAvg', 25);
+    const bottom = F.filter((f) => f.hipAvg <= hipThr);
+    const med = (k) => percentile(bottom.map((f) => f[k]), 50);
+    const incB = med('torsoIncline');
+    const gap = med('kneeAvg') - med('hipAvg');
     const ratio = kneeR / Math.max(hipR, 1);
-    let dl = 0, sq = 0;
-    if (incMax > 42) dl++; else sq++;
-    if (kneeMin > 108) dl++; else sq++;
-    if (ratio < 0.65) dl++; else if (ratio > 0.72) sq++;
-    if (sq > dl) return { id: 'squat', conf: 0.5 + sq / 6, reason: '髖膝同時大幅屈曲、軀幹相對直立' };
-    if (dl > sq && incR > 20) return { id: 'deadlift', conf: 0.5 + dl / 6, reason: '以髖鉸鍊為主、膝屈曲較少' };
+    const c2 = (x) => (Number.isFinite(x) ? clamp(x, -2, 2) : 0);
+    // 手的位置：硬舉雙手垂握槓鈴（手腕約在肩下 1 個軀幹長），背蹲／徒手深蹲手在肩膀附近
+    const wristB = med('wristHAvg');
+    const hinge = c2((incB - 50) / 8) + c2((gap - 22) / 10) + c2((0.75 - ratio) / 0.15) + c2((-0.75 - wristB) / 0.2);
+    if (hinge < -0.5) return { id: 'squat', conf: Math.min(1, 0.55 - hinge / 10), reason: '髖膝同時大幅屈曲、軀幹相對直立' };
+    if (hinge > 0.5 && incR > 20) return { id: 'deadlift', conf: Math.min(1, 0.55 + hinge / 10), reason: '以髖鉸鍊為主、軀幹前傾大' };
     return { id: null, conf: 0, reason: '下肢動作無法分辨' };
   }
 

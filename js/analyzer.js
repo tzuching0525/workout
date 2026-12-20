@@ -9,6 +9,8 @@ const HISTORY_MS = 8000;
 const CLASSIFY_EVERY_MS = 500;
 const LOCK_STREAK = 2;      // 連續幾次判定相同才鎖定
 const SWITCH_STREAK = 4;    // 鎖定後，連續幾次判定為其他動作才切換
+const SWITCH_STREAK_EMPTY = 2; // 鎖定後還沒算到任何一下時，較快改判
+const TENTATIVE_MS = 10000; // 鎖定後這段時間內就被改判、且最多 1 下：視為誤判（例如拿器材、就位的過渡動作），不列入紀錄
 const IDLE_END_MS = 7000;   // 靜止多久視為一組結束
 const NO_PERSON_RESET_MS = 2000;
 const REPLAY_MS = 4500;     // 鎖定時回放的歷史長度（把辨識期間做的次數也算進去）
@@ -68,6 +70,7 @@ export class Analyzer {
     this.coach = new Coach(ex, { looseness: this.looseness, baseline: this.baseline });
     this.lastActiveT = t;
     this.other = null; this.otherStreak = 0;
+    this.lockT = t;
     this._emit({ type: 'lock', exercise: ex, t, auto: this.mode === 'auto' });
     if (replay) {
       for (const h of this.history) {
@@ -75,6 +78,8 @@ export class Analyzer {
         const out = this.coach.update(h.f, h.t);
         if (out.rep) this._emit({ type: 'rep', rep: out.rep, exercise: ex, coach: this.coach, replay: true, t: h.t });
       }
+      // 回放期間開始的姿勢錯誤沒有發出事件；清除「進行中」狀態，若仍持續會在下一格重新提醒（含語音）
+      for (const st of this.coach.ruleState.values()) st.active = false;
     }
   }
 
@@ -185,8 +190,10 @@ export class Analyzer {
     } else if (moving) {
       this.otherStreak = id === this.other ? this.otherStreak + 1 : 1;
       this.other = id;
-      if (this.otherStreak >= SWITCH_STREAK) {
-        this._endSet(t);
+      const reps = this.coach?.reps.length ?? 0;
+      if (this.otherStreak >= (reps ? SWITCH_STREAK : SWITCH_STREAK_EMPTY)) {
+        // 剛鎖定不久就改判、且最多只算到 1 下：多半是過渡動作被誤認，丟棄這一組
+        if (!(reps <= 1 && t - this.lockT < TENTATIVE_MS)) this._endSet(t);
         this._lock(id, t, true);
       }
     } else {

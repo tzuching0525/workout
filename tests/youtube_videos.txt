@@ -1,0 +1,72 @@
+# 實測驗證用的 YouTube 影片（只列網址，影片版權屬原作者，不收錄於本專案）
+# 格式：預期動作  網址  [類型]
+# 下載後可用 tools/run_video_test.py 逐支分析（.mp4 亦可）
+
+## 標準示範（教練／機構的正確動作示範，用來檢查辨識正確率與誤報）
+squat  https://www.youtube.com/watch?v=-bJIpOq-LWk
+squat  https://www.youtube.com/watch?v=rrJIyZGlK8c
+squat  https://www.youtube.com/watch?v=l83R5PblSMA
+squat  https://www.youtube.com/watch?v=hZEc10L7fcg
+squat  https://www.youtube.com/watch?v=txnwoJz-Rno
+squat  https://www.youtube.com/watch?v=u5rz6q0Uynw
+squat  https://www.youtube.com/watch?v=KB_r0K3Ce2E
+deadlift  https://www.youtube.com/watch?v=yPqv3ejnZvc
+deadlift  https://www.youtube.com/watch?v=GxsLrTzyGUU
+deadlift  https://www.youtube.com/watch?v=3Wlm1vzv6ME
+deadlift  https://www.youtube.com/watch?v=te5HwltB8SE
+deadlift  https://www.youtube.com/watch?v=GMVUfwqLtjM
+deadlift  https://www.youtube.com/watch?v=lAeBu-uEqHo
+deadlift  https://www.youtube.com/watch?v=5P04qdapryc
+bench  https://www.youtube.com/watch?v=CayG6UYqL8g
+bench  https://www.youtube.com/watch?v=CjHIKDQ4RQo
+bench  https://www.youtube.com/watch?v=ejI1Nlsul9k
+bench  https://www.youtube.com/watch?v=AduT4Eq-iP0
+bench  https://www.youtube.com/watch?v=pYI3lTT-S58
+bench  https://www.youtube.com/watch?v=PziFsPH2EZI
+bench  https://www.youtube.com/watch?v=9_JPTA3ie7k
+ohp  https://www.youtube.com/watch?v=cGnhixvC8uA
+ohp  https://www.youtube.com/watch?v=G2qpTG1Eh40
+ohp  https://www.youtube.com/watch?v=3VpI0V_9D0Y
+ohp  https://www.youtube.com/watch?v=TsduLWuhlFM
+ohp  https://www.youtube.com/watch?v=SSXS4Z8OkCg
+ohp  https://www.youtube.com/watch?v=HzIiNhHhhtA
+ohp  https://www.youtube.com/watch?v=RoY7aG94X_Y
+curl  https://www.youtube.com/watch?v=6DeLZ6cbgWQ
+curl  https://www.youtube.com/watch?v=MtXdEcW3Eog
+curl  https://www.youtube.com/watch?v=cBSD6mQIPQk
+curl  https://www.youtube.com/watch?v=FAEWpmb9YQs
+curl  https://www.youtube.com/watch?v=dDI8ClxRS04
+curl  https://www.youtube.com/watch?v=ZQWL7omZh94
+lateral  https://www.youtube.com/watch?v=yqGuk3m2Lh0
+lateral  https://www.youtube.com/watch?v=pOmbQuGeHf8
+lateral  https://www.youtube.com/watch?v=4p_m96HXMLk
+lateral  https://www.youtube.com/watch?v=iJXAOsS1sS4
+lateral  https://www.youtube.com/watch?v=qg8mX4F7hSw
+lateral  https://www.youtube.com/watch?v=RmQTKWlTmGo
+pushup  https://www.youtube.com/watch?v=WDIpL0pjun0
+pushup  https://www.youtube.com/watch?v=66LQNxaNbd8
+pushup  https://www.youtube.com/watch?v=7sb8FPydG6E
+pushup  https://www.youtube.com/watch?v=yQbR1_YNzGA
+pushup  https://www.youtube.com/watch?v=yee2Rmuk8O8
+pushup  https://www.youtube.com/watch?v=TTmDv6Eozsc
+lunge  https://www.youtube.com/watch?v=MxfTNXSFiYI
+lunge  https://www.youtube.com/watch?v=9gglI77Kzq8
+lunge  https://www.youtube.com/watch?v=Q2k3kYbtOcI
+lunge  https://www.youtube.com/watch?v=xrPteyQLGAo
+lunge  https://www.youtube.com/watch?v=t7DBjlOTwAk
+lunge  https://www.youtube.com/watch?v=GA-GIqoOWek
+lunge  https://www.youtube.com/watch?v=I1IvDQibYLU
+lunge  https://www.youtube.com/watch?v=3TM-vVWuLYE
+
+## 常見錯誤示範（用來確認錯誤動作會被偵測）
+pushup  https://www.youtube.com/watch?v=KLNPjKJ7zlY  錯誤:sag
+pushup  https://www.youtube.com/watch?v=2ErUKNOaorU  錯誤:sag
+pushup  https://www.youtube.com/watch?v=NgafU3aVgfU  錯誤:pike
+pushup  https://www.youtube.com/watch?v=OceIEI9ixbM  錯誤:pike
+curl  https://www.youtube.com/watch?v=O95kb5pK30Y  錯誤:swing
+lateral  https://www.youtube.com/watch?v=8O4V1uo7o8E  錯誤:shrug
+lateral  https://www.youtube.com/watch?v=ddmUK_aRhp0  錯誤:shrug
+bench  https://www.youtube.com/watch?v=UN-TrohKKYM  錯誤:forearm
+lunge  https://www.youtube.com/watch?v=DcMpsvo-CK4  錯誤:valgus
+lunge  https://www.youtube.com/watch?v=_et8a__pcxo  錯誤:valgus
+pushup  https://www.youtube.com/watch?v=RvGPerIYw8w  錯誤:any

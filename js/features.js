@@ -18,11 +18,11 @@ export const SIDES = [
 // 會做平滑化的特徵（純量與 [L,R] 陣列）
 const SMOOTH_SCALARS = [
   'torsoIncline', 'torsoLean', 'facingUp', 'yaw', 'hipLineDev', 'hipAboveSh', 'earSh', 'neck',
-  'splitStance', 'hipAsym', 'wristDiff', 'legLen', 'torsoLen',
+  'splitStance', 'hipAsym', 'wristDiff', 'wristDiff2d', 'barFwd2d', 'barY2d', 'legLen', 'torsoLen',
 ];
 const SMOOTH_PAIRS = [
   'armFwd', 'elbow', 'knee', 'hip', 'armVert', 'armTorso', 'forearmVert', 'wristH', 'shinLean', 'thigh',
-  'valgus', 'heelLift', 'wristFwd',
+  'valgus', 'heelLift', 'wristFwd', 'forearmTilt2d',
 ];
 
 /**
@@ -99,7 +99,10 @@ export function computeRawFeatures(W, I, aspect = 1) {
     // 上臂前移（彎舉手肘前移用）：以 2D 投影限制深度方向的誤差
     f.armFwd[s] = capBy2d(f.armVert[s], tilt2d(img(S.el), img(S.sh)));
     f.armTorso[s] = angleBetween(upper, sub(hp, sh)); // 上臂與軀幹夾角（外展/前舉）
-    f.forearmVert[s] = angleBetween(sub(wr, el), UP); // 前臂偏離垂直（朝上）的角度
+    f.forearmVert[s] = angleBetween(sub(wr, el), UP); // 前臂偏離垂直（朝上）的角度（3D）
+    // 前臂在畫面上偏離垂直的角度：只看鏡頭看得清楚的平面（正面拍＝左右、側面拍＝前後），
+    // 避免單鏡頭深度估計的誤差（實測 3D 角度在標準動作上常多算 20–40°）
+    f.forearmTilt2d[s] = I ? tilt2d(img(S.el), img(S.wr)) : f.forearmVert[s];
     f.wristH[s] = (sh.y - wr.y) / torsoLen; // 手腕高於肩膀（以軀幹長正規化）
     const shin = sub(kn, an);
     f.shinLean[s] = Math.atan2(dot(shin, fwdH), dot(shin, UP)) * DEG; // + 膝蓋在腳踝前方
@@ -149,6 +152,32 @@ export function computeRawFeatures(W, I, aspect = 1) {
     } else f.neck = NaN;
   }
 
+  // 畫面上（2D）的量測：左右手腕高度差、槓鈴（雙手腕中點）相對腳掌中心的水平距離與高度
+  {
+    // 手腕是否在畫面內（特寫時舉高的手常出畫面，此時位置是模型猜的）
+    const inFrame = (i) => !!I?.[i] && I[i].x > -0.01 && I[i].x < 1.01 && I[i].y > -0.01 && I[i].y < 1.01;
+    f.wristIn = [inFrame(15), inFrame(16)];
+    // 比例尺取軀幹長與肩寬較大者（正面拍躺姿時軀幹在畫面上會被壓短）
+    const torso2d = Math.hypot(midShI.x - midHipI.x, midShI.y - midHipI.y);
+    const shW2d = Math.hypot(img(11).x - img(12).x, img(11).y - img(12).y);
+    const scale2d = Math.max(torso2d, shW2d, 1e-3);
+    f.wristDiff2d = I ? Math.abs(img(15).y - img(16).y) / scale2d : f.wristDiff;
+    if (I) {
+      const midI = (a, b) => ({ x: (img(a).x + img(b).x) / 2, y: (img(a).y + img(b).y) / 2 });
+      const wrI = midI(15, 16);
+      const footI = { x: (img(27).x + img(28).x + img(31).x + img(32).x) / 4 };
+      // 面向：腳尖在腳跟的哪一側
+      const dir = Math.sign((img(31).x - img(29).x) + (img(32).x - img(30).x)) || 1;
+      let leg2d = 0;
+      for (const S of SIDES) leg2d += Math.hypot(img(S.hip).x - img(S.kn).x, img(S.hip).y - img(S.kn).y) +
+        Math.hypot(img(S.kn).x - img(S.an).x, img(S.kn).y - img(S.an).y);
+      leg2d = Math.max(leg2d / 2, 1e-3);
+      // 斜側面時水平距離會被投影縮短，除以 sin(yaw) 還原
+      f.barFwd2d = ((wrI.x - footI.x) * dir) / leg2d / projFactor;
+      f.barY2d = wrI.y / leg2d; // 畫面 y 向下：數值變小 = 槓往上
+    } else { f.barFwd2d = NaN; f.barY2d = NaN; }
+  }
+
   const ankleSep = sub(W[27], W[28]);
   f.splitStance = Math.abs(dot(ankleSep, fwdH)) / legLen;
   f.frontLeg = dot(ankleSep, fwdH) >= 0 ? 0 : 1;
@@ -196,6 +225,7 @@ export function deriveFeatures(f, view) {
   f.armVertMax = agg(f.armVert, f.useArm, mx);
   f.armTorsoAvg = agg(f.armTorso, f.useArm, avg);
   f.forearmVertAvg = agg(f.forearmVert, f.useArm, avg);
+  f.forearmTilt2dAvg = agg(f.forearmTilt2d, f.useArm, avg);
   f.wristHMax = agg(f.wristH, f.useArm, mx);
   f.wristHAvg = agg(f.wristH, f.useArm, avg);
   f.wristFwdAvg = agg(f.wristFwd, f.useArm, avg);

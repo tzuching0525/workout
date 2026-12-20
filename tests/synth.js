@@ -290,7 +290,7 @@ export const SCENARIOS = [
   ['深蹲・標準（斜側）', 'squat', {}, 45, 'squat', [], ['valgus', 'lean', 'depth', 'heel', 'hips_first']],
   ['深蹲・膝內夾（正面）', 'squat', { valgus: 1 }, 0, 'squat', ['valgus'], []],
   ['深蹲・不夠深（斜側）', 'squat', { depth: 0.5 }, 45, 'squat', ['depth'], ['valgus']],
-  ['深蹲・過度前傾（側面）', 'squat', { lean: 2.1 }, 90, 'squat', ['lean'], []],
+  ['深蹲・過度前傾（側面）', 'squat', { lean: 1.6 }, 90, 'squat', ['lean'], []],
   ['深蹲・腳跟離地（側面）', 'squat', { heel: 0.07 }, 90, 'squat', ['heel'], []],
   ['硬舉・標準（側面）', 'deadlift', {}, 90, 'deadlift', [], ['bar_far', 'hyperext', 'lockout', 'hips_first']],
   ['硬舉・槓鈴離身（側面）', 'deadlift', { barFar: 1 }, 90, 'deadlift', ['bar_far'], []],
