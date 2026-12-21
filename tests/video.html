@@ -18,7 +18,8 @@
     try {
       await new Promise((r) => frame.addEventListener('load', r, { once: true }));
       let api;
-      for (let i = 0; i < 100 && !(api = frame.contentWindow.__formcoach); i++) await sleep(100);
+      for (let i = 0; i < 300 && !(api = frame.contentWindow.__formcoach); i++) await sleep(100);
+      if (!api) throw new Error('app did not start within 30 s');
       frame.contentWindow.addEventListener('error', (e) => report({ error: String(e.message) }));
       const blob = await (await fetch(src)).blob();
       const file = new File([blob], 'test', { type: blob.type || 'video/webm' });
@@ -36,6 +37,8 @@
       an.onEvent = (e) => {
         if (e.type === 'lock') events.push({ type: 'lock', id: e.exercise.id, t: e.t });
         if (e.type === 'unlock') events.push({ type: 'unlock', t: e.t });
+        if (e.type === 'confirm') events.push({ type: 'confirm', id: e.exercise.id, t: e.t });
+        if (e.type === 'discard') events.push({ type: 'discard', id: e.exercise.id, reps: e.reps, t: e.t });
         if (e.type === 'fault') events.push({ type: 'fault', id: e.rule.id, kind: e.kind, t: e.t });
         if (e.type === 'rep') events.push({ type: 'rep', ex: e.exercise.id, n: e.rep.n, faults: [...e.rep.faults], t: e.t, replay: !!e.replay });
         orig(e);
@@ -45,12 +48,13 @@
       const origProcess = an.process.bind(an);
       an.process = (res, t) => {
         const st = origProcess(res, t);
+        if (!st.f && samples.length < 2000) samples.push({ t: Math.round(t), person: false, others: st.others || 0 });
         if (st.f && samples.length < 2000) {
           const f = st.f;
           // 記錄所有數值特徵（四捨五入）、目前觸發中的規則與辨識結果
           const r = (x) => (typeof x === 'number' ? (Number.isFinite(x) ? Math.round(x * 100) / 100 : null) : x);
           const o = { t: Math.round(t), view: st.view, cls: st.cls?.id ?? null, ex: st.exercise?.id ?? null,
-            active: (st.active || []).map((ru) => ru.id), phase: st.coach?.phase ?? null };
+            active: (st.active || []).map((ru) => ru.id), phase: st.coach?.phase ?? null, others: st.others || 0 };
           for (const [k, x] of Object.entries(f)) {
             if (typeof x === 'number' || typeof x === 'boolean') o[k] = r(x);
             else if (Array.isArray(x) && x.length <= 3 && x.every((y) => typeof y === 'number' || typeof y === 'boolean')) o[k] = x.map(r);

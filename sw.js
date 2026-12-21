@@ -1,13 +1,13 @@
 // Service Worker
 // - 本站檔案：網路優先（no-cache 重新驗證），確保 iPhone App 與網頁版永遠載入同一個最新版本；離線時才用快取。
 // - MediaPipe WASM 與模型（網址含固定版本號）：快取優先，第二次開啟起不必重新下載。
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const SHELL_CACHE = `formcoach-shell-${VERSION}`;
 const CDN_CACHE = 'formcoach-cdn-v1';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/analyzer.js', 'js/classifier.js', 'js/coach.js', 'js/exercises.js', 'js/features.js',
-  'js/geometry.js', 'js/pose.js', 'js/render.js', 'js/speech.js', 'js/version.js',
+  'js/geometry.js', 'js/person.js', 'js/plan.js', 'js/pose.js', 'js/render.js', 'js/speech.js', 'js/version.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
 ];
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'storage.googleapis.com'];

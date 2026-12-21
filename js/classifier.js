@@ -46,7 +46,11 @@ export function classify(win) {
   const hipR = range('hipAvg');
   const incR = incMax - incMin;
   const lower = kneeR > 30 || hipR > 35;
-  const upper = elbowR > 40 || armR > 35;
+  // 上肢動作（肩推、彎舉、側平舉）的手腕相對肩膀會上下移動至少約 0.3 個軀幹長；
+  // 背蹲時雙手扶著肩上的槓，手腕幾乎不動，手臂關鍵點的抖動不應被當成上肢動作
+  // （實測：槓鈴背蹲曾被誤判為側平舉／肩推）
+  const wristTravel = range('wristHAvg');
+  const upper = (elbowR > 40 || armR > 35) && !(wristTravel < 0.3);
   if (!lower && !upper) return { id: 'idle', conf: 0.7, reason: '靜止' };
 
   if (lower && (!upper || hipR > 0.8 * Math.max(elbowR, armR))) {

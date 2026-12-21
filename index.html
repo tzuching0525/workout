@@ -38,8 +38,9 @@
 
         <div class="alerts" id="alerts" aria-live="assertive"></div>
         <div class="rep-badge" id="repBadge" hidden>
-          <div class="rep-num" id="repNum">0</div>
+          <div class="rep-num"><span id="repNum">0</span><small id="repTarget"></small></div>
           <div class="rep-sub">標準 <b id="goodNum">0</b></div>
+          <div class="rep-set" id="repSet" hidden></div>
         </div>
         <div class="flash" id="flash"></div>
         <div class="progress" id="progress" hidden>
@@ -48,6 +49,14 @@
         </div>
         <div class="hint" id="hint" hidden></div>
 
+        <!-- 計畫模式：組間休息倒數 -->
+        <div class="rest" id="restBox" hidden>
+          <div class="rest-label" id="restLabel">休息</div>
+          <div class="rest-time" id="restTime">0:00</div>
+          <div class="rest-next" id="restNext"></div>
+          <button class="btn" id="btnRestSkip" type="button">跳過休息</button>
+        </div>
+
         <div class="start" id="startScreen">
           <h1>用鏡頭辨識健身動作<br>即時糾正姿勢</h1>
           <p class="start-sub">深蹲・硬舉・臥推・肩推・二頭彎舉・側平舉・伏地挺身・弓箭步</p>
@@ -55,7 +64,9 @@
             <button class="btn primary big" id="btnLive" type="button">📷 開啟鏡頭即時分析</button>
             <label class="btn big" for="fileInput" id="btnFile">🎞️ 上傳影片分析</label>
             <input type="file" id="fileInput" accept="video/*" hidden>
+            <button class="btn big" id="btnPlan" type="button">📋 今日訓練計畫</button>
           </div>
+          <p class="start-plan" id="startPlan" hidden></p>
           <p class="status" id="status" role="status"></p>
           <ul class="start-tips">
             <li>手機直立固定（腳架或靠牆），距離 2–3 公尺，讓全身入鏡。</li>
@@ -81,8 +92,18 @@
             <h2 id="exName">等待動作…</h2>
             <span class="badge" id="exConf"></span>
           </div>
-          <p class="muted" id="exCamera">開始後做 2–3 下，App 會自動辨識動作；也可以在上方手動指定。</p>
+          <p class="muted" id="exCamera">開始做動作，通常做完第 1 下就會自動辨識；也可以排好今日計畫或在上方指定動作，第一下就開始計次。</p>
           <div class="metrics" id="metrics"></div>
+        </div>
+
+        <div class="card plan-card" id="planCard" hidden>
+          <div class="card-head"><h3 id="planTitle">📋 今日計畫</h3><span class="muted" id="planMeta"></span></div>
+          <ol class="plan-list" id="planList"></ol>
+          <div class="plan-actions">
+            <button class="btn" id="btnPlanSkip" type="button">⏭ 跳過這組</button>
+            <button class="btn" id="btnPlanEdit" type="button">✏️ 編輯</button>
+            <button class="btn" id="btnPlanReset" type="button">↺ 重新開始</button>
+          </div>
         </div>
 
         <div class="card">
@@ -111,6 +132,32 @@
     <div class="tabs" id="infoTabs"></div>
     <div class="dlg-body" id="infoBody"></div>
   </dialog>
+
+  <dialog id="planDlg" class="dlg">
+    <form method="dialog" class="dlg-head">
+      <h2>今日訓練計畫</h2>
+      <button class="btn icon" aria-label="關閉">✕</button>
+    </form>
+    <div class="dlg-body plan-editor">
+      <p class="muted">排好今天要練的動作，開始後 App 會依序帶你做：第一下就開始計次與檢查姿勢（不用等自動辨識），每組結束自動倒數休息。</p>
+      <div class="pe-row">
+        <select id="peSelect" aria-label="選擇計畫"></select>
+        <button class="btn" id="peNew" type="button">＋ 新計畫</button>
+        <button class="btn icon" id="peDel" type="button" aria-label="刪除這個計畫">🗑</button>
+      </div>
+      <label class="pe-name">計畫名稱<input id="peName" maxlength="30" autocomplete="off"></label>
+      <ol class="pe-items" id="peItems"></ol>
+      <button class="btn pe-add" id="peAdd" type="button">＋ 加入動作</button>
+      <p class="muted" id="peSummary"></p>
+      <div class="pe-templates" id="peTemplates"></div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn" id="peShare" type="button">🔗 傳到其他裝置</button>
+      <button class="btn primary" id="peDone" type="button">完成，依計畫訓練</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
 
   <dialog id="settingsDlg" class="dlg small">
     <form method="dialog" class="dlg-head">
